@@ -1,0 +1,118 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>İP 12 - Eğitim Cüzdan Oluşturucu</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; max-width: 850px; margin: 30px auto; padding: 0 20px; }
+    h1 { color: #38bdf8; font-size: 1.5rem; }
+    .warn { background: #450a0a; border: 1px solid #ef4444; color: #fecaca; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 0.9rem; }
+    button { background: #0284c7; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+    button:hover { background: #0369a1; }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; background: #334155; margin-left: 8px; }
+    .step-card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; margin-top: 14px; }
+    .step-title { font-weight: 700; color: #7dd3fc; display: flex; justify-content: space-between; align-items: center; }
+    .step-desc { font-size: 0.85rem; color: #94a3b8; margin: 6px 0 10px 0; }
+    .val-box { background: #0f172a; padding: 10px; border-radius: 6px; font-family: monospace; word-break: break-all; border: 1px solid #1e293b; }
+    .blurred { filter: blur(6px); user-select: none; }
+    .lib-tag { font-size: 0.75rem; background: #0f172a; color: #38bdf8; padding: 2px 6px; border-radius: 4px; border: 1px solid #0284c7; }
+  </style>
+</head>
+<body>
+  <h1>Quantum Team — İP 12 Eğitim Cüzdan Oluşturucu</h1>
+  <div class="warn">
+    <strong>GÜVENLİK UYARISI:</strong> Bu araç yalnızca eğitim ve test (Sepolia) amaçlıdır. Üretilen veriler tarayıcı belleğinde kalır, hiçbir sunucuya gönderilmez. Bu cüzdana kesinlikle gerçek varlık göndermeyin ve kurtarma kelimelerini paylaşmayın.
+  </div>
+
+  <button id="generateBtn">Yeni Eğitim Cüzdanı Oluştur (128-bit Entropi)</button>
+
+  <div id="output" style="display:none;">
+    <div class="step-card">
+      <div class="step-title">
+        <span>1. Kriptografik Entropi (128-bit / 16 Byte) <span class="lib-tag">window.crypto.getRandomValues</span></span>
+        <button class="btn-sm" onclick="toggleBlur('val-entropy')">Göster / Gizle</button>
+      </div>
+      <div class="step-desc">Tahmin edilemez donanım/işletim sistemi rastgeleliği ile üretilen 16 baytlık ham veri.</div>
+      <div id="val-entropy" class="val-box blurred"></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-title">
+        <span>2. Mnemonic / Kurtarma Kelimeleri (BIP39 - 12 İngilizce Kelime) <span class="lib-tag">ethers.Mnemonic.fromEntropy</span></span>
+        <button class="btn-sm" onclick="toggleBlur('val-mnemonic')">Göster / Gizle</button>
+      </div>
+      <div class="step-desc">128-bit entropiye 4-bit SHA-256 checksum eklenerek (toplam 132 bit) 11 bitlik parçalara bölünmesiyle BIP39 kelime listesinden eşlenen 12 kelime.</div>
+      <div id="val-mnemonic" class="val-box blurred"></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-title">
+        <span>3. Master Seed (512-bit / 64 Byte) <span class="lib-tag">PBKDF2-HMAC-SHA512 (passphrase: "")</span></span>
+        <button class="btn-sm" onclick="toggleBlur('val-seed')">Göster / Gizle</button>
+      </div>
+      <div class="step-desc">12 kelimenin boş ek parola ("") ile 2048 tur PBKDF2-HMAC-SHA512 fonksiyonundan geçirilmesiyle elde edilen ana tohum.</div>
+      <div id="val-seed" class="val-box blurred"></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-title">
+        <span>4. Türetme Yolu & Private Key (256-bit) <span class="lib-tag">HDNodeWallet.fromSeed().derivePath("m/44'/60'/0'/0/0")</span></span>
+        <button class="btn-sm" onclick="toggleBlur('val-priv')">Göster / Gizle</button>
+      </div>
+      <div class="step-desc">BIP32/BIP44 standardına göre Ethereum'un varsayılan ilk hesap yolu (m/44'/60'/0'/0/0) üzerinden türetilen özel harcama anahtarı.</div>
+      <div id="val-priv" class="val-box blurred"></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-title">
+        <span>5. Public Key (Sıkıştırılmamış Secp256k1) <span class="lib-tag">SigningKey.computePublicKey(..., false)</span></span>
+      </div>
+      <div class="step-desc">Private key'in secp256k1 eliptik eğrisi üzerinde çarpılmasıyla tek yönlü üretilen açık anahtar (0x04 öneki + X ve Y koordinatları).</div>
+      <div id="val-pub" class="val-box"></div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-title">
+        <span>6. Ethereum Adresi (20 Byte / EIP-55 Checksum) <span class="lib-tag">ethers.computeAddress</span></span>
+      </div>
+      <div class="step-desc">Public key'in (0x04 öneki hariç) Keccak-256 özetinin son 20 baytı alınarak oluşturulan ve EIP-55 büyük/küçük harf doğrulaması eklenen herkese açık adres.</div>
+      <div id="val-address" class="val-box" style="color:#4ade80; font-weight:bold;"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.min.js";
+
+    window.toggleBlur = (id) => {
+      document.getElementById(id).classList.toggle("blurred");
+    };
+
+    document.getElementById("generateBtn").addEventListener("click", () => {
+      const entropyBytes = new Uint8Array(16);
+      window.crypto.getRandomValues(entropyBytes);
+      const entropyHex = ethers.hexlify(entropyBytes);
+
+      const mnemonicObj = ethers.Mnemonic.fromEntropy(entropyBytes, "");
+      const phrase = mnemonicObj.phrase;
+      const seedHex = mnemonicObj.computeSeed();
+
+      const masterNode = ethers.HDNodeWallet.fromSeed(seedHex);
+      const accountNode = masterNode.derivePath("m/44'/60'/0'/0/0");
+      const privateKey = accountNode.privateKey;
+
+      const publicKey = ethers.SigningKey.computePublicKey(privateKey, false);
+      const address = ethers.computeAddress(publicKey);
+
+      document.getElementById("val-entropy").textContent = entropyHex;
+      document.getElementById("val-mnemonic").textContent = phrase;
+      document.getElementById("val-seed").textContent = seedHex;
+      document.getElementById("val-priv").textContent = privateKey;
+      document.getElementById("val-pub").textContent = publicKey;
+      document.getElementById("val-address").textContent = address;
+
+      document.getElementById("output").style.display = "block";
+    });
+  </script>
+</body>
+</html>
